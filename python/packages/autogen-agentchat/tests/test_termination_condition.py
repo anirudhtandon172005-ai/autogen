@@ -2,7 +2,7 @@ import asyncio
 from typing import Sequence
 
 import pytest
-from autogen_agentchat.base import TerminatedException
+from autogen_agentchat.base import OrTerminationCondition, TerminatedException
 from autogen_agentchat.conditions import (
     ExternalTermination,
     FunctionalTermination,
@@ -431,3 +431,14 @@ async def test_functional_termination() -> None:
     assert termination.terminated
     await termination.reset()
     assert await termination([TextMessage(content="Hello", source="user")]) is None
+
+
+@pytest.mark.asyncio
+async def test_or_termination_raises_terminated_exception_when_called_again() -> None:
+    termination = OrTerminationCondition(MaxMessageTermination(1), TextMentionTermination("TERMINATE"))
+    assert await termination([TextMessage(content="Hello", source="user")]) is not None
+    assert termination.terminated
+    with pytest.raises(TerminatedException):
+        await termination([])
+    await termination.reset()
+    assert not termination.terminated
